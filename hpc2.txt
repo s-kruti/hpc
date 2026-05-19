@@ -1,0 +1,169 @@
+#include <iostream>
+#include <vector>
+#include <chrono>
+#include <omp.h>
+using namespace std;
+using namespace chrono;
+
+void print(const vector<int>& a) {
+    for (int x : a) cout << x << " ";
+    cout << endl;
+}
+
+// Sequential Bubble Sort
+void bubbleSort(vector<int>& a) {
+    int n = a.size();
+
+    for (int i = 0; i < n - 1; i++) {
+        for (int j = 0; j < n - i - 1; j++) {
+            if (a[j] > a[j + 1]) {
+                swap(a[j], a[j + 1]);
+            }
+        }
+    }
+}
+
+// Parallel Bubble Sort using Odd-Even Transposition Sort
+void parallelBubbleSort(vector<int>& a) {
+    int n = a.size();
+
+    for (int phase = 0; phase < n; phase++) {
+        #pragma omp parallel for
+        for (int i = phase % 2; i < n - 1; i += 2) {
+            if (a[i] > a[i + 1]) {
+                swap(a[i], a[i + 1]);
+            }
+        }
+    }
+}
+
+// Merge two sorted parts
+void merge(vector<int>& a, int l, int m, int r) {
+    vector<int> temp;
+    int i = l;
+    int j = m + 1;
+
+    while (i <= m && j <= r) {
+        if (a[i] <= a[j]) {
+            temp.push_back(a[i]);
+            i++;
+        } else {
+            temp.push_back(a[j]);
+            j++;
+        }
+    }
+
+    while (i <= m) {
+        temp.push_back(a[i]);
+        i++;
+    }
+
+    while (j <= r) {
+        temp.push_back(a[j]);
+        j++;
+    }
+
+    for (int k = l; k <= r; k++) {
+        a[k] = temp[k - l];
+    }
+}
+
+// Sequential Merge Sort
+void mergeSort(vector<int>& a, int l, int r) {
+    if (l >= r) return;
+
+    int m = l + (r - l) / 2;
+
+    mergeSort(a, l, m);
+    mergeSort(a, m + 1, r);
+
+    merge(a, l, m, r);
+}
+
+// Recursive Parallel Merge Sort using OpenMP tasks
+void parallelMergeSort(vector<int>& a, int l, int r, int depth = 0) {
+    if (l >= r) return;
+
+    int m = l + (r - l) / 2;
+
+    /*
+        depth is used to avoid creating too many tasks.
+        Too many tasks can slow down the program.
+    */
+    if (depth < 4) {
+        #pragma omp task shared(a)
+        parallelMergeSort(a, l, m, depth + 1);
+
+        #pragma omp task shared(a)
+        parallelMergeSort(a, m + 1, r, depth + 1);
+
+        #pragma omp taskwait
+    } else {
+        mergeSort(a, l, m);
+        mergeSort(a, m + 1, r);
+    }
+
+    merge(a, l, m, r);
+}
+
+int main() {
+    vector<int> a = {64, 34, 25, 12, 22, 11, 90, 45, 7, 3};
+
+    vector<int> b1 = a;
+    vector<int> b2 = a;
+    vector<int> m1 = a;
+    vector<int> m2 = a;
+
+    cout << "Original Array: ";
+    print(a);
+
+    auto start = high_resolution_clock::now();
+    bubbleSort(b1);
+    auto end = high_resolution_clock::now();
+
+    cout << "\nSequential Bubble Sort: ";
+    print(b1);
+    cout << "Time: "
+         << duration<double>(end - start).count()
+         << " sec\n";
+
+    start = high_resolution_clock::now();
+    parallelBubbleSort(b2);
+    end = high_resolution_clock::now();
+
+    cout << "\nParallel Bubble Sort: ";
+    print(b2);
+    cout << "Time: "
+         << duration<double>(end - start).count()
+         << " sec\n";
+
+    start = high_resolution_clock::now();
+    mergeSort(m1, 0, m1.size() - 1);
+    end = high_resolution_clock::now();
+
+    cout << "\nSequential Merge Sort: ";
+    print(m1);
+    cout << "Time: "
+         << duration<double>(end - start).count()
+         << " sec\n";
+
+    start = high_resolution_clock::now();
+
+    #pragma omp parallel
+    {
+        #pragma omp single
+        {
+            parallelMergeSort(m2, 0, m2.size() - 1);
+        }
+    }
+
+    end = high_resolution_clock::now();
+
+    cout << "\nParallel Merge Sort: ";
+    print(m2);
+    cout << "Time: "
+         << duration<double>(end - start).count()
+         << " sec\n";
+
+    return 0;
+}

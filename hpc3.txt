@@ -1,0 +1,42 @@
+#include <iostream>
+#include <vector>
+#include <omp.h>
+using namespace std;
+
+int main() {
+    vector<int> arr = {10, 25, 3, 45, 8, 60, 12, 7, 30, 18};
+
+    int n = arr.size();
+
+    int minVal = arr[0];
+    int maxVal = arr[0];
+    int sum = 0;
+    double average;
+
+    #pragma omp parallel for reduction(min:minVal) reduction(max:maxVal) reduction(+:sum)
+    for (int i = 0; i < n; i++) {
+        if (arr[i] < minVal) {
+            minVal = arr[i];
+        }
+
+        if (arr[i] > maxVal) {
+            maxVal = arr[i];
+        }
+
+        sum += arr[i];
+    }
+
+    average = (double)sum / n;
+
+    cout << "Array elements: ";
+    for (int x : arr) {
+        cout << x << " ";
+    }
+
+    cout << "\n\nMinimum value: " << minVal;
+    cout << "\nMaximum value: " << maxVal;
+    cout << "\nSum: " << sum;
+    cout << "\nAverage: " << average << endl;
+
+    return 0;
+}
